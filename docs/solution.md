@@ -75,7 +75,7 @@ Submission level: **minimum to be considered**. Scenarios 1, 2, 4, 7 and 10 are 
 
 **D3: Retry with back-off.** A shared `consume()` helper retries a failed message after 2s, 4s, 8s, 16s, then rejects it into `q.dead_letter`. Verified by publishing a bad message and watching it reach the dead-letter queue.
 
-**D4: Idempotency by database constraint, not just code.** Payments: unique `gatewayTxnId` plus a partial unique index (one `SUCCESS` per applicant), recreated by the `migrate` container after every `db push`. Seats: row locks (`SELECT ... FOR UPDATE`) inside the allocation transaction and a unique allocation per applicant. Sheets: unique per applicant.
+**D4: Idempotency by database constraint, not just code.** Payments: unique `gatewayTxnId` plus a partial unique index (one `SUCCESS` per applicant), recreated by the `migrate` container after every `db push`. Seats: row locks (`SELECT ... FOR UPDATE`) inside the allocation transaction and a unique allocation per applicant. Sheets: unique per applicant. Re-scoring: uses a conditional update (`keyVersion < new version`), so two workers racing on the same result cannot both apply it. Found by the clean-clone run: revision reached 3 instead of 2.
 
 **D5: Answer keys are data.** Stored as rows with a version number and rules (valid options, dropped flag). A new version triggers re-scoring through a queue.
 
@@ -123,3 +123,4 @@ The first version of the code was generated with Gemini. I then reviewed it with
 4. Failing messages looped forever and the dead-letter queue was never used. Fixed with back-off and verified in the RabbitMQ dashboard.
 5. Tests used fixed sleeps and were flaky. Replaced with polling waits.
 6. Docker Compose started a stray container, had a start-up race and an unused Redis. Fixed, and verified by starting from an empty database.
+7. Two scoring workers could re-score the same result at once, pushing the revision to 3 instead of 2. Found by running from a clean clone and querying the database. Fixed with a conditional update (compare-and-set) and verified by re-running the scenarios.
