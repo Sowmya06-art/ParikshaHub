@@ -95,8 +95,14 @@ async function scoreBatchOrShift(shiftNumber: number, keyVersion: number) {
           });
         }
       }
-      await prisma.examResult.update({
-        where: { applicantId: sheet.applicantId },
+      // Compare-and-set: the WHERE condition is re-checked by Postgres at write
+      // time. Only the first worker matches; the second finds keyVersion already
+      // updated, matches 0 rows, and does nothing.
+      await prisma.examResult.updateMany({
+        where: {
+          applicantId: sheet.applicantId,
+          keyVersion: { lt: keyVersion },
+        },
         data: {
           revision: { increment: 1 },
           keyVersion,
