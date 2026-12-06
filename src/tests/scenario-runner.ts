@@ -328,7 +328,9 @@ async function run() {
   await waitFor(async () =>
     withDbReconnect(
       async () =>
-        (await prisma.examResult.count({ where: { revision: 2 } })) === 2,
+        (await prisma.examResult.count({
+          where: { revision: 2, applicantId: { in: [a1.id, a2.id] } },
+        })) === 2,
     ),
   );
 
