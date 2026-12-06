@@ -1,0 +1,103 @@
+# Settings shared by every app container (written once, reused with *app-env)
+x-app-env: &app-env
+  DATABASE_URL: postgresql://pariksha:pariksha_secret@postgres:5432/parikshahub
+  RABBITMQ_URL: amqp://rabbitmq:5672
+  S3_ENDPOINT: http://minio:9000
+  S3_ACCESS_KEY: minioadmin
+  S3_SECRET_KEY: minioadmin
+
+# Template for every app container (reused with <<: *app)
+x-app: &app
+  build: . # build the image from the Dockerfile (no download)
+  image: parikshahub-app
+  restart: unless-stopped # if it crashes, Docker starts it again
+  environment: *app-env
+  depends_on:
+    migrate:
+      condition: service_completed_successfully # wait until tables exist
+    rabbitmq:
+      condition: service_healthy
+    minio:
+      condition: service_started
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha_secret
+      POSTGRES_DB: parikshahub
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pariksha -d parikshahub"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+
+  # Runs once: creates the database tables, then exits.
+  migrate:
+    build: .
+    image: parikshahub-app
+    environment: *app-env
+    command: sh -c "npx prisma db push --skip-generate && npx prisma db execute --file prisma/post-push.sql --schema prisma/schema.prisma"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  application-service:
+    <<: *app
+    command: npx tsx src/services/application-service.ts
+    ports:
+      - "3001:3001"
+
+  admit-card-service:
+    <<: *app
+    command: npx tsx src/services/admit-card-service.ts
+    ports:
+      - "3002:3002"
+
+  scoring-service:
+    <<: *app
+    command: npx tsx src/services/scoring-service.ts
+    ports:
+      - "3003:3003"
+
+  simulators:
+    <<: *app
+    command: npx tsx src/simulators/index.ts
+    ports:
+      - "3004:3004"
+
+  admit-card-worker:
+    <<: *app
+    command: npx tsx src/workers/admit-card-worker.ts
+    deploy:
+      replicas: 2
+
+  scoring-worker:
+    <<: *app
+    command: npx tsx src/workers/scoring-worker.ts
+    deploy:
+      replicas: 2

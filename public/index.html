@@ -1,0 +1,501 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ParikshaHub — Operations & Scenario Console</title>
+    <style>
+      :root {
+        --bg: #0b1020;
+        --panel: #131b31;
+        --panel-2: #192440;
+        --border: #27365c;
+        --text: #e8eefc;
+        --muted: #94a3b8;
+        --accent: #38bdf8;
+        --accent-2: #22c55e;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+        --mono:
+          ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        --sans:
+          Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: var(--sans);
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.5;
+      }
+      header {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 18px 24px;
+        border-bottom: 1px solid var(--border);
+        background: rgba(19, 27, 49, 0.9);
+      }
+      header h1 {
+        margin: 0;
+        font-size: 1.2rem;
+        letter-spacing: -0.01em;
+      }
+      header p {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+      .health-strip {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 10px;
+        border-radius: 999px;
+        background: var(--panel-2);
+        border: 1px solid var(--border);
+        font-size: 0.78rem;
+        font-family: var(--mono);
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--warn);
+      }
+      .dot.ok {
+        background: var(--accent-2);
+      }
+      .dot.err {
+        background: var(--danger);
+      }
+
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 20px 24px 48px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+        gap: 16px;
+      }
+      .card {
+        background: var(--panel);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .card h2 {
+        margin: 0;
+        font-size: 0.98rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .tag {
+        font-size: 0.72rem;
+        font-family: var(--mono);
+        color: var(--accent);
+        background: rgba(56, 189, 248, 0.12);
+        padding: 2px 8px;
+        border-radius: 6px;
+      }
+      label {
+        font-size: 0.78rem;
+        color: var(--muted);
+        display: block;
+        margin-bottom: 4px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--panel-2);
+        color: var(--text);
+        font-family: var(--mono);
+        font-size: 0.82rem;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+      }
+      .btn-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      button {
+        cursor: pointer;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        padding: 8px 12px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        background: var(--accent);
+        color: #061021;
+        transition: opacity 0.15s ease;
+      }
+      button:hover {
+        opacity: 0.9;
+      }
+      button.secondary {
+        background: var(--panel-2);
+        color: var(--text);
+        border-color: var(--border);
+      }
+      button.success {
+        background: var(--accent-2);
+        color: #052010;
+      }
+      pre.console {
+        grid-column: 1 / -1;
+        margin: 0;
+        padding: 14px;
+        border-radius: 12px;
+        background: #070b16;
+        border: 1px solid var(--border);
+        font-family: var(--mono);
+        font-size: 0.8rem;
+        max-height: 320px;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>ParikshaHub Operations Console</h1>
+        <p>
+          Interactive tester &amp; inspector for Application (`3001`), Admit
+          Card (`3002`), Scoring (`3003`), and Simulators (`3004`)
+        </p>
+      </div>
+      <div class="health-strip" id="healthStrip">
+        <span class="pill"
+          ><span class="dot" id="dot-3001"></span>App :3001</span
+        >
+        <span class="pill"
+          ><span class="dot" id="dot-3002"></span>Admit :3002</span
+        >
+        <span class="pill"
+          ><span class="dot" id="dot-3003"></span>Score :3003</span
+        >
+        <span class="pill"
+          ><span class="dot" id="dot-3004"></span>Sim :3004</span
+        >
+      </div>
+    </header>
+
+    <main>
+      <!-- Scenario 1: Applicant & Idempotent Payment -->
+      <section class="card">
+        <h2>
+          1. Applicant &amp; Payment Sim <span class="tag">Scenario 1</span>
+        </h2>
+        <div class="row">
+          <div>
+            <label>Applicant Name</label>
+            <input id="appName" value="Ananya Rao" />
+          </div>
+          <div>
+            <label>Date of Birth</label>
+            <input id="appDob" value="1998-04-12" />
+          </div>
+        </div>
+        <div>
+          <label>Last Created Applicant ID</label>
+          <input id="lastApplicantId" placeholder="Auto-filled on create..." />
+        </div>
+        <div class="btn-row">
+          <button onclick="createApplicant()">Create Applicant</button>
+          <button class="secondary" onclick="simPayment(3)">
+            Send 3x Duplicate Pay
+          </button>
+        </div>
+      </section>
+
+      <!-- Scenario 2: Centre & Allocation -->
+      <section class="card">
+        <h2>
+          2. Centre &amp; Seat Allocation <span class="tag">Scenario 2</span>
+        </h2>
+        <div class="row">
+          <div>
+            <label>Centre Code</label>
+            <input id="centreCode" value="C-101" />
+          </div>
+          <div>
+            <label>District / Shift</label>
+            <input id="centreDistShift" value="D01 / Shift 1" />
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>Total Seats</label>
+            <input id="totalSeats" type="number" value="2" />
+          </div>
+          <div>
+            <label>Ground Floor Seats</label>
+            <input id="groundSeats" type="number" value="1" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button onclick="createCentre()">Create Centre</button>
+          <button class="success" onclick="runAllocation()">
+            Run Allocation
+          </button>
+        </div>
+      </section>
+
+      <!-- Scenario 4: Admit Card & QR Verification -->
+      <section class="card">
+        <h2>
+          4. Admit Card &amp; QR Check <span class="tag">Scenario 4</span>
+        </h2>
+        <div>
+          <label>Applicant ID for Admit Card</label>
+          <input id="admitApplicantId" placeholder="Paste applicant ID..." />
+        </div>
+        <div>
+          <label>QR Token (auto-filled when fetched)</label>
+          <input id="qrTokenInput" placeholder="qr_token..." />
+        </div>
+        <div class="btn-row">
+          <button onclick="getAdmitCard()">Fetch Admit Card</button>
+          <button class="secondary" onclick="verifyQr()">Verify QR</button>
+        </div>
+      </section>
+
+      <!-- Scenarios 7 & 10: Answer Key & Hub Upload -->
+      <section class="card">
+        <h2>
+          7 &amp; 10. Keys, Hub Upload &amp; Results
+          <span class="tag">Scoring</span>
+        </h2>
+        <div class="btn-row">
+          <button onclick="publishKeyV1()">Publish Key v1</button>
+          <button class="warn" onclick="publishKeyV2()">
+            Publish Revised Key v2
+          </button>
+          <button class="secondary" onclick="uploadHubBatch()">
+            Upload Hub Batch
+          </button>
+          <button class="success" onclick="getResult()">Fetch Result</button>
+        </div>
+        <div>
+          <label>Output Preview</label>
+          <textarea
+            id="miniResult"
+            rows="3"
+            readonly
+            placeholder="Latest API result appears here..."
+          ></textarea>
+        </div>
+      </section>
+
+      <pre class="console" id="logBox">
+// Ready. Click any action above to inspect live responses.</pre
+      >
+    </main>
+
+    <script>
+      const URLS = {
+        app: "http://localhost:3001",
+        admit: "http://localhost:3002",
+        score: "http://localhost:3003",
+        sim: "http://localhost:3004",
+      };
+
+      const logBox = document.getElementById("logBox");
+      const miniResult = document.getElementById("miniResult");
+
+      function log(title, payload) {
+        const ts = new Date().toLocaleTimeString();
+        const line = `[${ts}] ${title}\n${typeof payload === "string" ? payload : JSON.stringify(payload, null, 2)}\n`;
+        logBox.textContent = line + "\n" + logBox.textContent;
+        miniResult.value =
+          typeof payload === "string" ? payload : JSON.stringify(payload);
+      }
+
+      async function callApi(url, method = "GET", body = null) {
+        const opts = {
+          method,
+          headers: { "Content-Type": "application/json" },
+        };
+        if (body) opts.body = JSON.stringify(body);
+        const res = await fetch(url, opts);
+        const text = await res.text();
+        try {
+          return { status: res.status, data: JSON.parse(text) };
+        } catch {
+          return { status: res.status, data: text };
+        }
+      }
+
+      async function checkHealth() {
+        const checks = [
+          ["dot-3001", `${URLS.app}/health`],
+          ["dot-3002", `${URLS.admit}/health`],
+          ["dot-3003", `${URLS.score}/health`],
+          ["dot-3004", `${URLS.sim}/health`],
+        ];
+        for (const [id, u] of checks) {
+          const dot = document.getElementById(id);
+          try {
+            const r = await fetch(u);
+            dot.className = "dot " + (r.ok ? "ok" : "err");
+          } catch {
+            dot.className = "dot err";
+          }
+        }
+      }
+
+      async function createApplicant() {
+        const name = document.getElementById("appName").value.trim();
+        const dob = document.getElementById("appDob").value.trim();
+        const res = await callApi(`${URLS.app}/api/applicants`, "POST", {
+          name,
+          dob,
+          districtPrefs: ["D01", "D02", "D03"],
+        });
+        if (res.data?.id) {
+          document.getElementById("lastApplicantId").value = res.data.id;
+          document.getElementById("admitApplicantId").value = res.data.id;
+        }
+        log("POST /api/applicants", res);
+      }
+
+      async function simPayment(duplicateCount = 3) {
+        const applicantId = document
+          .getElementById("lastApplicantId")
+          .value.trim();
+        if (!applicantId) return log("Error", "Create an applicant first.");
+        const res = await callApi(`${URLS.sim}/sim/pay`, "POST", {
+          applicantId,
+          duplicateCount,
+        });
+        log("POST /sim/pay", res);
+      }
+
+      async function createCentre() {
+        const centreCode = document.getElementById("centreCode").value.trim();
+        const totalSeats = Number(document.getElementById("totalSeats").value);
+        const groundFloorSeats = Number(
+          document.getElementById("groundSeats").value,
+        );
+        const res = await callApi(`${URLS.app}/api/centres`, "POST", {
+          centreCode,
+          districtCode: "D01",
+          shiftNumber: 1,
+          totalSeats,
+          groundFloorSeats,
+        });
+        log("POST /api/centres", res);
+      }
+
+      async function runAllocation() {
+        const res = await callApi(`${URLS.app}/api/allocations/run`, "POST");
+        log("POST /api/allocations/run", res);
+      }
+
+      async function getAdmitCard() {
+        const id = document.getElementById("admitApplicantId").value.trim();
+        if (!id) return log("Error", "Enter an applicant ID.");
+        const res = await callApi(`${URLS.admit}/api/admit-cards/${id}`);
+        if (res.data?.qrToken) {
+          document.getElementById("qrTokenInput").value = res.data.qrToken;
+        }
+        log(`GET /api/admit-cards/${id}`, res);
+      }
+
+      async function verifyQr() {
+        const token = document.getElementById("qrTokenInput").value.trim();
+        if (!token) return log("Error", "Enter or fetch a QR token first.");
+        const res = await callApi(`${URLS.admit}/api/verify-qr/${token}`);
+        log(`GET /api/verify-qr/${token}`, res);
+      }
+
+      async function publishKeyV1() {
+        const res = await callApi(`${URLS.score}/api/keys`, "POST", {
+          shiftNumber: 1,
+          version: 1,
+          isFinal: false,
+          rules: [
+            { q: 1, validOptions: ["A"], dropped: false },
+            { q: 2, validOptions: ["B"], dropped: false },
+            { q: 3, validOptions: ["C"], dropped: false },
+            { q: 4, validOptions: ["D"], dropped: false },
+            { q: 5, validOptions: ["A"], dropped: false },
+          ],
+        });
+        log("POST /api/keys (v1)", res);
+      }
+
+      async function publishKeyV2() {
+        const res = await callApi(`${URLS.score}/api/keys`, "POST", {
+          shiftNumber: 1,
+          version: 2,
+          isFinal: true,
+          rules: [
+            { q: 1, validOptions: ["A"], dropped: false },
+            { q: 2, validOptions: ["B"], dropped: false },
+            { q: 3, validOptions: ["C", "D"], dropped: false },
+            { q: 4, validOptions: ["D"], dropped: false },
+            { q: 5, validOptions: ["A"], dropped: true },
+          ],
+        });
+        log("POST /api/keys (v2)", res);
+      }
+
+      async function uploadHubBatch() {
+        const applicantId = document
+          .getElementById("lastApplicantId")
+          .value.trim();
+        if (!applicantId) return log("Error", "Create an applicant first.");
+        const res = await callApi(`${URLS.sim}/sim/hub-upload`, "POST", {
+          batchId: `BATCH-UI-${Date.now()}`,
+          hubId: "HUB-D01",
+          sheets: [
+            {
+              applicantId,
+              shiftNumber: 1,
+              responses: ["A", "B", "D", "D", "A"],
+            },
+          ],
+        });
+        log("POST /sim/hub-upload", res);
+      }
+
+      async function getResult() {
+        const applicantId = document
+          .getElementById("lastApplicantId")
+          .value.trim();
+        if (!applicantId) return log("Error", "Create an applicant first.");
+        const res = await callApi(`${URLS.score}/api/results/${applicantId}`);
+        log(`GET /api/results/${applicantId}`, res);
+      }
+
+      checkHealth();
+      setInterval(checkHealth, 5000);
+    </script>
+  </body>
+</html>

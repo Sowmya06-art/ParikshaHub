@@ -1,0 +1,12 @@
+# Dependencies (huge, anyone can recreate with npm install)
+node_modules
+
+# Build output
+dist
+
+# Secrets and local settings, NEVER commit these
+.env
+
+# Mac and log noise
+.DS_Store
+*.log

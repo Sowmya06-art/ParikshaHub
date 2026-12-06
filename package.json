@@ -1,0 +1,39 @@
+{
+  "name": "parikshahub-mvp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Minimum viable core for ParikshaHub — applications, idempotent payments, deterministic seat allocation, admit cards, scan ingestion, and versioned scoring",
+  "scripts": {
+    "up": "docker compose up --build -d",
+    "down": "docker compose down -v",
+    "db:push": "npx prisma db push",
+    "db:studio": "npx prisma studio",
+    "dev:app": "npx tsx watch src/services/application-service.ts",
+    "dev:admit": "npx tsx watch src/services/admit-card-service.ts",
+    "dev:score": "npx tsx watch src/services/scoring-service.ts",
+    "dev:sim": "npx tsx watch src/simulators/index.ts",
+    "worker:admit": "npx tsx src/workers/admit-card-worker.ts",
+    "worker:score": "npx tsx src/workers/scoring-worker.ts",
+    "test:scenarios": "npx tsx src/tests/scenario-runner.ts",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.600.0",
+    "@prisma/client": "^5.18.0",
+    "amqplib": "^0.10.4",
+    "axios": "^1.7.4",
+    "dotenv": "^16.4.5",
+    "express": "^5.3.0",
+    "uuid": "^10.0.0"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.5.0",
+    "@types/uuid": "^10.0.0",
+    "prisma": "^5.18.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4",
+    "vitest": "^5.1.2"
+  }
+}

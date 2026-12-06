@@ -1,0 +1,146 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- DOMAIN 1: APPLICATION, PAYMENT & ALLOCATION ---
+
+model Applicant {
+  id              String        @id @default(uuid())
+  name            String
+  dob             DateTime
+  feeWaiver       Boolean       @default(false)
+  needsGroundFloor Boolean      @default(false)
+  needsScribe     Boolean       @default(false)
+  districtPrefs   String[]      // Exactly 3 district codes in priority order
+  photoKey        String
+  appliedAt       DateTime      @default(now())
+  paymentStatus   String        @default("PENDING") // PENDING | PAID | WAIVED
+  allocation      Allocation?
+  admitCard       AdmitCard?
+  answerSheet     AnswerSheet?
+  result          ExamResult?
+}
+
+model PaymentTransaction {
+  id           String   @id @default(uuid())
+  applicantId  String
+  gatewayTxnId String   @unique
+  amount       Int
+  status       String   // SUCCESS | FAILED | DUPLICATE_CHARGE
+  createdAt    DateTime @default(now())
+
+  @@index([applicantId])
+}
+
+model CentreShift {
+  id                  String       @id @default(uuid())
+  centreCode          String
+  districtCode        String
+  shiftNumber         Int          // 1, 2, or 3
+  totalSeats          Int
+  groundFloorSeats    Int
+  allocatedTotal      Int          @default(0)
+  allocatedGround     Int          @default(0)
+  isCancelled         Boolean      @default(false)
+  allocations         Allocation[]
+
+  @@unique([centreCode, shiftNumber])
+}
+
+model Allocation {
+  id            String      @id @default(uuid())
+  applicantId   String      @unique // Invariant 3: Each candidate holds exactly one seat
+  applicant     Applicant   @relation(fields: [applicantId], references: [id])
+  centreShiftId String
+  centreShift   CentreShift @relation(fields: [centreShiftId], references: [id])
+  seatNumber    Int
+  isGroundFloor Boolean
+  hasScribe     Boolean
+  allocatedAt   DateTime    @default(now())
+}
+
+// --- DOMAIN 2: ADMIT CARDS ---
+
+model AdmitCard {
+  id          String    @id @default(uuid())
+  applicantId String    @unique
+  applicant   Applicant @relation(fields: [applicantId], references: [id])
+  version     Int       @default(1)
+  status      String    @default("QUEUED") // QUEUED | GENERATING | READY
+  pdfS3Key    String?
+  qrToken     String    @unique
+  isValid     Boolean   @default(true)
+  updatedAt   DateTime  @updatedAt
+}
+
+// --- DOMAIN 3: SCANNING, VERSIONED KEYS & SCORING ---
+
+model ScanBatch {
+  id            String   @id // Hub-generated batch ID for resumable uploads
+  hubId         String
+  totalSheets   Int
+  uploadedCount Int      @default(0)
+  status        String   @default("UPLOADING") // UPLOADING | COMPLETE
+  createdAt     DateTime @default(now())
+}
+
+model AnswerSheet {
+  id          String    @id @default(uuid())
+  applicantId String    @unique // Invariant 4: Never scored twice
+  applicant   Applicant @relation(fields: [applicantId], references: [id])
+  batchId     String
+  shiftNumber Int
+  imageS3Key  String
+  imageHash   String    
+  responses   Json      // Array of 150 selected options: ("A"|"B"|"C"|"D"|null)[]
+  createdAt   DateTime  @default(now())
+  @@index([imageHash])
+  @@index([batchId])
+  @@index([shiftNumber])
+}
+
+model AnswerKeyVersion {
+  id          String   @id @default(uuid())
+  shiftNumber Int
+  version     Int      // 1 = Provisional, 2+ = Revised
+  isFinal     Boolean  @default(false)
+  // JSON array of 150 rules: { q: number, validOptions: string[], dropped: boolean }
+  rules       Json
+  createdAt   DateTime @default(now())
+
+  @@unique([shiftNumber, version])
+}
+
+model ExamResult {
+  id               String    @id @default(uuid())
+  applicantId      String    @unique
+  applicant        Applicant @relation(fields: [applicantId], references: [id])
+  revision         Int       @default(1)
+  keyVersion       Int
+  normVersion      Int       @default(1)
+  rawMarks         Float
+  normalisedMarks  Float
+  wrongCount       Int
+  changeReason     String?
+  questionDiffs    Json?     // Stores per-question delta when re-scored
+  isPublished      Boolean   @default(false)
+  updatedAt        DateTime  @updatedAt
+}
+
+// --- TRANSACTIONAL OUTBOX ---
+
+model OutboxEvent {
+  id            String    @id @default(uuid())
+  aggregateType String
+  aggregateId   String
+  eventType     String
+  version       Int       @default(1)
+  payload       Json
+  published     Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+}
